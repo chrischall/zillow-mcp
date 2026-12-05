@@ -63,6 +63,20 @@ describe('zillow_get_saved_searches view: brief', () => {
     for (const status of ['N new', 'no new listings', 'new count unknown']) {
       expect(desc, status).toContain(status);
     }
+    // Callers must be told the brief answer's real shape: a JSON untrusted
+    // envelope whose `data` holds the lines, with dates in the user's zone.
+    expect(desc).toContain('untrusted envelope');
+    expect(desc).toContain('`data`');
+    expect(desc).toContain("user's time zone");
+    expect(desc).toContain('MCP_USER_TZ');
+  });
+
+  it("reads the last update as a date in the user's time zone, not UTC", async () => {
+    vi.stubEnv('MCP_USER_TZ', 'America/New_York');
+    const env = await brief([
+      { id: 1, name: 'Late update', newCount: 1, updatedAt: '2026-10-31T02:00:00Z', searchQueryState: {} },
+    ]);
+    expect(env.data).toEqual(['Late update — 2026-10-30 — 1 new']);
   });
 
   it('answers one shaped line ≤ 120 chars per search, in the untrusted envelope', async () => {

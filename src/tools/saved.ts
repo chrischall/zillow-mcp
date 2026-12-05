@@ -221,9 +221,11 @@ export function registerSavedTools(
           .enum(['full', 'brief'])
           .optional()
           .describe(
-            '"full" (default) returns each saved search as JSON; "brief" returns one line per search: ' +
-              'name — <last update as an ISO date, or "no date"> — <N new | no new listings | new count unknown> ' +
-              '("new count unknown" when Zillow omits the count for that search); no saved searches answers the single note line "-- none".'
+            '"full" (default) returns each saved search as JSON; "brief" returns a JSON untrusted envelope ' +
+              '({untrusted_content, note, data}) whose `data` is a string array, one line per search: ' +
+              'name — <last update as a YYYY-MM-DD date in the user\'s time zone (MCP_USER_TZ, else the host zone), or "no date"> — ' +
+              '<N new | no new listings | new count unknown> ' +
+              '("new count unknown" when Zillow omits the count for that search); no saved searches answers `data: ["-- none"]`.'
           ),
       }),
     },

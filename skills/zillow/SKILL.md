@@ -71,7 +71,7 @@ Open zillow.com in the paired browser and sign in. No API keys. `zillow_get_save
 
 ### Signed-in user data (the unique value vs. Bridge-API competitors)
 
-- **`zillow_get_saved_searches`** — Your saved searches, with new-listing counts and notification frequency. `view: "brief"` answers one line per search (`name — <last update> — <N new | no new listings | new count unknown>`).
+- **`zillow_get_saved_searches`** — Your saved searches, with new-listing counts and notification frequency. `view: "brief"` answers one line per search (`name — <last update> — <N new | no new listings | new count unknown>`), returned as the `data` string array of a JSON untrusted envelope (`{untrusted_content, note, data}`) rather than as plain text; an empty list is `data: ["-- none"]`.
 - **`zillow_get_saved_homes`** — Homes you've favorited.
 
 ## Response shape (`view`)
@@ -168,7 +168,9 @@ Zillow is a member of the **home** group (mcp-host context groups): 20 of 21 too
 - **Browser-bridged:** every call rides your signed-in tab through the ContextMint Bridge, so when the browser is closed (or the extension is not connected) the group answers that Zillow needs your browser open, rather than an empty list.
 <!-- /fleet:context-groups -->
 
-The brief line for `zillow_get_saved_searches` is `name — <last update, ISO date | no date> — <N new | no new listings | new count unknown>` (`new count unknown` when Zillow omits a search's new-listing count — it is not a claim that nothing is new). It takes no date range and declares **no subject**: a saved search is a query, not a person, property or account, so there is no listable set to publish as an enum. A compound ask looks like "what's new at home — any new listings on my saved searches, and is the pool heater on?": the group fans out to this canonical read beside the other home members' and reads back one line each.
+The brief line for `zillow_get_saved_searches` is `name — <last update, YYYY-MM-DD | no date> — <N new | no new listings | new count unknown>` (`new count unknown` when Zillow omits a search's new-listing count — it is not a claim that nothing is new). The date is the update read in the user's time zone (`MCP_USER_TZ`, else the host's zone), not UTC, so a late-evening update keeps its local date. The lines arrive as the `data` array of the JSON untrusted envelope, not as newline-joined text. It takes no date range and declares **no subject**: a saved search is a query, not a person, property or account, so there is no listable set to publish as an enum. A compound ask looks like "what's new at home — any new listings on my saved searches, and is the pool heater on?": the group fans out to this canonical read beside the other home members' and reads back one line each.
+
+Hint consumers: `zillow_get_session_context` carries intent `other`, like `zillow_register_session` and `zillow_set_active_session` (the session trio shares one hint, as in redfin, homes and compass). It was `lookup` before the move to the mcp-utils 3.13 kit (#353).
 
 ## Trigger examples
 
