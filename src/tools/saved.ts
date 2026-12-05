@@ -159,7 +159,8 @@ function formatHome(raw: RawSavedHome) {
 
 /**
  * One saved search as one brief line (mcp-utils' `briefLine`):
- * `name — <ISO date | no date> — <status>`, at most 120 characters, the name
+ * `name — <YYYY-MM-DD in the user's time zone | no date> — <status>`, at most
+ * 120 characters, the name
  * cut first and escaped so it can never read as a note. The date is the
  * search's last update (`updatedAt`, read in the user's zone); the status is
  * Zillow's new-listing count (`newCount`), the one field that answers
