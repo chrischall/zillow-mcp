@@ -2,7 +2,8 @@
 // zillow-mcp entrypoint.
 //
 // Boot sequence:
-//   1. Construct a FetchproxyTransport listening on 127.0.0.1:37149.
+//   1. Construct a FetchproxyTransport listening on 127.0.0.1 (port:
+//      ZILLOW_WS_PORT, else FETCHPROXY_WS_PORT, else 37149).
 //      The shared ContextMint Bridge Chrome/Safari extension — installed
 //      separately, not in this repo — connects here.
 //      See https://github.com/nullnet-app/contextmint-bridge/releases.
