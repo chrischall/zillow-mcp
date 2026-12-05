@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.3](https://github.com/chrischall/zillow-mcp/compare/v1.3.2...v1.3.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#353](https://github.com/chrischall/zillow-mcp/issues/353)) ([e568edb](https://github.com/chrischall/zillow-mcp/commit/e568edbd5a9e5619dc222878c64268377d8729ad))
+* **deps:** Bump @chrischall/mcp-utils from 3.7.2 to 3.9.0 in the production-dependencies group ([#346](https://github.com/chrischall/zillow-mcp/issues/346)) ([3cf5adc](https://github.com/chrischall/zillow-mcp/commit/3cf5adc57eeeee8a05233d25406422f3186cef03))
+* **deps:** Bump @fetchproxy/server from 3.6.3 to 3.8.0 in the production-dependencies group ([#343](https://github.com/chrischall/zillow-mcp/issues/343)) ([6936c02](https://github.com/chrischall/zillow-mcp/commit/6936c021bf277bb97da0f76087a783dfc0da0422))
+* **deps:** bump mcp-utils to 3.13.1 and address 3.13 kit review follow-ups ([#355](https://github.com/chrischall/zillow-mcp/issues/355)) ([19c6b42](https://github.com/chrischall/zillow-mcp/commit/19c6b4293596624591cefe809d68f690806f663f))
+
+
+### Documentation
+
+* **saved:** describe the brief-line date as YYYY-MM-DD in the user's time zone ([#357](https://github.com/chrischall/zillow-mcp/issues/357)) ([f127bc9](https://github.com/chrischall/zillow-mcp/commit/f127bc9ebe34d98452585e7610813b02da4475fe))
+
 ## [1.3.2](https://github.com/chrischall/zillow-mcp/compare/v1.3.1...v1.3.2) (2026-11-07)
 
 
