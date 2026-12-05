@@ -121,10 +121,7 @@ npm run build
 
 ### One-time browser setup
 
-zillow-mcp talks to your browser through the **ContextMint Bridge** extension, which is shared across every fetchproxy-based MCP (resy-mcp, opentable-mcp, …). Install it once from the [ContextMint Bridge releases](https://github.com/nullnet-app/contextmint-bridge/releases):
-
-- **Chrome:** download the Chrome zip, unzip it, then `chrome://extensions` → toggle Developer mode → Load unpacked → pick the unzipped folder.
-- **Safari:** not available yet — it will ship inside the ContextMint app, which has no public download. Use Chrome for now.
+zillow-mcp talks to your browser through the **ContextMint Bridge** extension, which is shared across every fetchproxy-based MCP (resy-mcp, opentable-mcp, …). It is listed as **ContextMint Bridge** in the Chrome Web Store and, for Safari, the App Store. The fallback is a Chrome zip from the [ContextMint Bridge releases](https://github.com/nullnet-app/contextmint-bridge/releases), unzipped and loaded via `chrome://extensions` → Developer mode → Load unpacked. On the first request the extension shows an 8-digit pair code (`NNNN-NNNN`) to approve; the trust then persists.
 
 ContextMint Bridge is the fetchproxy browser extension under its new name, from the same maintainer — fetchproxy's own README ([Install → Extension](https://github.com/chrischall/fetchproxy#extension)) points to it. Its source is public at [nullnet-app/contextmint-bridge](https://github.com/nullnet-app/contextmint-bridge): build it yourself (see that repo's README), or check a release zip against the `.sha256` file published beside it before loading it — `shasum -a 256 -c contextmint-bridge-chrome-<version>.zip.sha256`.
 
@@ -147,7 +144,7 @@ The MCP server runs in Node, but every HTTP call to zillow.com is dispatched int
 npm test               # vitest, mocked transport, no network
 npm run test:watch
 npm run test:coverage
-npm run build          # tsc --noEmit + esbuild bundle → dist/bundle.js
+npm run build          # tsc --noEmit + mcp-utils-bundle → dist/bundle.js
 npm run dev            # node dist/bundle.js (after build)
 ```
 
