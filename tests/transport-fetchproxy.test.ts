@@ -69,7 +69,7 @@ function makeTransport(
     version: opts.version ?? '0.0.0',
     port: opts.port,
     createServer: (o) => {
-      ctorOpts = { ...(o as Record<string, unknown>) };
+      ctorOpts = { ...(o as unknown as Record<string, unknown>) };
       return mock as unknown as FetchproxyServer;
     },
   });
