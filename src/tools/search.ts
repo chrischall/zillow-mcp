@@ -4,10 +4,13 @@ import { basename, extname, isAbsolute, join } from 'node:path';
 import { FIRST_DIGIT_TO_STATES, tokenize } from '@chrischall/realty-core';
 import {
   assertPathWithinRoots,
+  cancellableSleep,
   FileWriteRefusedError,
   McpToolError,
+  messageOf,
   minifiedResult,
   resolveOutputDir,
+  toIsoDateUtc,
   writeFileSafe,
 } from '@chrischall/mcp-utils';
 import { TokenBucket } from '@chrischall/mcp-utils/fetchproxy';
@@ -184,7 +187,7 @@ export function formatListing(raw: RawListing): FormattedListing | null {
     zestimate: info.zestimate,
     rent_zestimate: info.rentZestimate,
     ...(typeof info.dateSold === 'number' && info.dateSold > 0
-      ? { sold_date: new Date(info.dateSold).toISOString().slice(0, 10) }
+      ? { sold_date: toIsoDateUtc(new Date(info.dateSold)) }
       : {}),
     ...(typeof info.daysOnZillow === 'number' && info.daysOnZillow >= 0
       ? { days_on_zillow: info.daysOnZillow }
@@ -471,8 +474,6 @@ export interface SearchMeta {
  * limit / an empty page / a repeated page. Returns the listings plus a
  * completeness report so callers can tell a full answer from a capped one.
  */
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 export async function runRegionSearch(
   client: ZillowClient,
   input: SearchInput & { auto_paginate?: boolean },
@@ -503,7 +504,7 @@ export async function runRegionSearch(
   let stop: SearchMeta['stop_reason'] = pageCap < MAX_PAGES ? 'budget' : 'max_pages';
   let pageError: string | undefined;
   for (let page = 1; page <= pageCap; page++) {
-    if (page > 1 && opts.delayMs) await sleep(opts.delayMs);
+    if (page > 1 && opts.delayMs) await cancellableSleep(opts.delayMs);
     const sqs = buildSearchQueryState({ ...input, page }, region);
     let html: string;
     try {
@@ -514,7 +515,7 @@ export async function runRegionSearch(
       // only a failing first page is a real error.
       if (page === 1) throw e;
       stop = 'page_error';
-      pageError = e instanceof Error ? e.message.slice(0, 200) : String(e);
+      pageError = messageOf(e).slice(0, 200);
       break;
     }
     const sps = extractSearchPageState(html);
@@ -1110,7 +1111,7 @@ export async function sweepArea(rawClient: ZillowClient, input: SweepInput, tuni
     const t = queue.shift()!;
     if (blocked) { tiles.push({ id: t.id, bounds: t.b, depth: t.depth, total: null, fetched: 0, kept: 0, truncated: true, split: false, outside_bounds: 0, dropped_filter_guard: 0 }); continue; }
     if (requests >= budget) { budgetHit = true; tiles.push({ id: t.id, bounds: t.b, depth: t.depth, total: null, fetched: 0, kept: 0, truncated: true, split: false, outside_bounds: 0, dropped_filter_guard: 0 }); continue; }
-    if (delay) await sleep(delay);
+    if (delay) await cancellableSleep(delay);
     let res: Awaited<ReturnType<typeof runRegionSearch>>;
     try {
       res = await runRegionSearch(
@@ -1125,7 +1126,7 @@ export async function sweepArea(rawClient: ZillowClient, input: SweepInput, tuni
       // is the bot-wall: then every remaining tile would hit it too.
       if (e instanceof BotWallError) blocked = true;
       requests += 1;
-      tileErrors.push({ id: t.id, bounds: t.b, error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
+      tileErrors.push({ id: t.id, bounds: t.b, error: messageOf(e).slice(0, 200) });
       tiles.push({ id: t.id, bounds: t.b, depth: t.depth, total: null, fetched: 0, kept: 0, truncated: true, split: false, outside_bounds: 0, dropped_filter_guard: 0 });
       continue;
     }

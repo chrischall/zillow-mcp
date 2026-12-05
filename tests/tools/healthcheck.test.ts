@@ -12,7 +12,8 @@ import {
 import type { BridgeProbeResult, BridgeStatus } from '../../src/transport.js';
 import { createTestHarness, parseToolResult } from '../helpers.js';
 
-const DEFAULT_STATUS: BridgeStatus = {
+// Only the fields the tool reads; the rest of BridgeHealth is irrelevant here.
+const DEFAULT_STATUS = {
   role: 'host',
   port: 37149,
   serverVersion: '0.0.0',
@@ -22,7 +23,7 @@ const DEFAULT_STATUS: BridgeStatus = {
   lastFailureReason: null,
   consecutiveFailures: 0,
   lastExtensionMessageAt: null,
-};
+} as BridgeStatus;
 
 // 0.10.0: the tool now drives the probe through `client.runProbe`, which
 // the real transport delegates to the server's `runProbe`. The stub
@@ -69,7 +70,7 @@ function stubClient(args: {
             last_failure_at: status.lastFailureAt,
             last_failure_reason: status.lastFailureReason,
             consecutive_failures: status.consecutiveFailures,
-          },
+          } as BridgeProbeResult['bridge'],
           ...(error ? { error } : {}),
         };
       }

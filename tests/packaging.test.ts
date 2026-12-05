@@ -1,27 +1,29 @@
-// Invariant: .claude-plugin/plugin.json declares its MCP config under the
-// `mcpServers` key Claude Code actually reads. The key `mcp` is unknown to
-// Claude Code (`claude plugin validate` warns "Unknown field 'mcp'") and is
-// silently ignored at load time — it only appeared to work here because
-// ./.mcp.json is the default location anyway.
+// Publish-time invariants (package.json / plugin.json / .mcp.json /
+// server.json / the mcpb manifest schema), the manifest/README tool roster and
+// the release-please version files, from the mcp-utils /test kit.
+// plugin.json must declare its MCP config under `mcpServers` — an `mcp` key is
+// silently ignored by Claude Code.
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { checkManifestRoster, checkPackaging, checkReleaseFiles } from '@chrischall/mcp-utils/test';
+import { servedTools } from './_tools.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const plugin = JSON.parse(
-  readFileSync(join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'),
-) as Record<string, unknown>;
+const ROOT = join(import.meta.dirname, '..');
 
-describe('plugin.json packaging', () => {
-  it('declares its MCP config under `mcpServers`, not the ignored `mcp` key', () => {
-    expect(plugin).not.toHaveProperty('mcp');
-    expect(plugin).toHaveProperty('mcpServers');
+describe('packaging', () => {
+  it('passes the fleet packaging checks', () => {
+    expect(checkPackaging({ root: ROOT })).toEqual([]);
   });
 
-  it('points `mcpServers` at a file that exists', () => {
-    const ref = plugin.mcpServers;
-    expect(typeof ref).toBe('string');
-    expect(existsSync(join(ROOT, ref as string))).toBe(true);
+  // fleet-audit#813: the .mcpb manifest's tool list is what Claude Desktop
+  // shows for the extension, so it must name exactly the registered tools.
+  it('manifest.json and the README name exactly the served tools', async () => {
+    expect(
+      checkManifestRoster({ root: ROOT, registered: await servedTools(), readme: true, prefix: 'zillow' })
+    ).toEqual([]);
+  });
+
+  it('every version-bearing file matches package.json and is in release-please extra-files', () => {
+    expect(checkReleaseFiles({ root: ROOT, versionFiles: ['src/index.ts'] })).toEqual([]);
   });
 });

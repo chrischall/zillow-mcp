@@ -69,7 +69,7 @@ function makeTransport(
     version: opts.version ?? '0.0.0',
     port: opts.port,
     createServer: (o) => {
-      ctorOpts = { ...(o as Record<string, unknown>) };
+      ctorOpts = { ...(o as unknown as Record<string, unknown>) };
       return mock as unknown as FetchproxyServer;
     },
   });
@@ -304,6 +304,18 @@ describe('FetchproxyTransport', () => {
     const { ctorOpts } = makeTransport(mock);
     expect(ctorOpts.serverName).toBe('zillow-mcp');
     expect(ctorOpts.domains).toEqual(['zillow.com']);
+  });
+
+  it('leaves the port unset when none is given, so FETCHPROXY_WS_PORT can still apply', () => {
+    // A hard-coded 37149 here always won and silently defeated
+    // @fetchproxy/server's own `FETCHPROXY_WS_PORT ?? 37149` default.
+    const { ctorOpts } = makeTransport(makeMockServer());
+    expect(ctorOpts.port).toBeUndefined();
+  });
+
+  it('forwards an explicit port override', () => {
+    const { ctorOpts } = makeTransport(makeMockServer(), { port: 40_000 });
+    expect(ctorOpts.port).toBe(40_000);
   });
 
   it('status() reflects freshness counters tracked by the server', () => {

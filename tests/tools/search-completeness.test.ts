@@ -16,6 +16,11 @@ import {
   type RawListing,
 } from '../../src/tools/search.js';
 
+/** sweepArea's result union, widened to the optional keys the assertions read. */
+type SweepView = Awaited<ReturnType<typeof sweepArea>> &
+  Partial<{ results: Array<{ zpid: string }>; output_url: string; output_expires_at: string; output_file: string; note: string }>;
+const sweep = (...a: Parameters<typeof sweepArea>) => sweepArea(...a) as Promise<SweepView>;
+
 const region = {
   regionSelection: [{ regionId: 13713, regionType: 4 }],
   mapBounds: { north: 37.5, south: 37.1, east: -121.6, west: -122.2 },
@@ -143,7 +148,7 @@ describe('sweepArea', () => {
       fetchHtml.mockResolvedValueOnce(page(ids.map((z) => listing(z, 650_000)), ids.length)).mockResolvedValueOnce(page([], ids.length));
     }
     const out = join(outRoot, 'z.json');
-    const s = await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, output_path: out, tile_cap: 400 });
+    const s = await sweep(client, { location: 'San Jose, CA', delay_ms: 0, output_path: out, tile_cap: 400 });
     expect(s.complete).toBe(true);
     expect(s.split_tiles).toBe(1);
     expect(s.leaf_tiles).toBe(4);
@@ -155,14 +160,14 @@ describe('sweepArea', () => {
   it('returns the listings inline when no output_path is given', async () => {
     fetchHtml.mockResolvedValueOnce(page([listing(1, 1)], 1));
     fetchHtml.mockResolvedValueOnce(page([listing(11, 600_000), listing(12, 610_000)], 2)).mockResolvedValueOnce(page([], 2));
-    const s = await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0 });
+    const s = await sweep(client, { location: 'San Jose, CA', delay_ms: 0 });
     expect(s.complete).toBe(true);
     expect(s).not.toHaveProperty('output_path');
     expect(s.results?.map((r) => r.zpid)).toEqual(['11', '12']);
   });
   it('stops at the request budget and reports incomplete', async () => {
     fetchHtml.mockResolvedValueOnce(page([listing(1, 1)], 1));
-    const s = await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, output_path: 'z.json', max_requests: 1 });
+    const s = await sweep(client, { location: 'San Jose, CA', delay_ms: 0, output_path: 'z.json', max_requests: 1 });
     expect(s.complete).toBe(false);
     expect(s.budget_hit).toBe(true);
   });
@@ -191,7 +196,7 @@ describe('deep-page errors and early splits', () => {
     fetchHtml.mockResolvedValueOnce(page([listing(1, 1)], 5000)); // root: over cap -> split after 1 page
     fetchHtml.mockRejectedValueOnce(new Error('bridge timeout')); // child 0 fails on page 1
     for (const ids of [[11], [12], [13]]) fetchHtml.mockResolvedValueOnce(page(ids.map((z) => listing(z, 600_000)), 1)).mockResolvedValueOnce(page([], 1));
-    const s = await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0 });
+    const s = await sweep(client, { location: 'San Jose, CA', delay_ms: 0 });
     expect(s.split_tiles).toBe(1);
     expect(s.complete).toBe(false);
     expect(s.tile_errors?.[0]).toMatchObject({ id: 't0' });
@@ -211,7 +216,7 @@ describe('sweep request budget is a hard limit', () => {
   it('a deep max-depth tile cannot overrun max_requests', async () => {
     fetchHtml.mockResolvedValueOnce(page([listing(999, 1)], 1)); // resolve
     for (let p = 0; p < 10; p++) fetchHtml.mockResolvedValueOnce(page(forty(p * 40), 900));
-    const s = await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, max_depth: 0, max_requests: 3 });
+    const s = await sweep(client, { location: 'San Jose, CA', delay_ms: 0, max_depth: 0, max_requests: 3 });
     expect(fetchHtml).toHaveBeenCalledTimes(3);
     expect(s.requests).toBe(3);
     expect(s.budget_hit).toBe(true);
@@ -220,7 +225,7 @@ describe('sweep request budget is a hard limit', () => {
   it('a tile that exactly uses up the budget without truncation is not a budget hit', async () => {
     fetchHtml.mockResolvedValueOnce(page([listing(999, 1)], 1)); // resolve
     fetchHtml.mockResolvedValueOnce(page(forty(0), 80)).mockResolvedValueOnce(page(forty(40), 80));
-    const s = await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, max_depth: 0, max_requests: 3 }); // resolve + 2 pages
+    const s = await sweep(client, { location: 'San Jose, CA', delay_ms: 0, max_depth: 0, max_requests: 3 }); // resolve + 2 pages
     expect(s.requests).toBe(3);
     expect(s.unique_listings).toBe(80);
     expect(s.budget_hit).toBe(false);
@@ -251,32 +256,32 @@ describe('sweep output_path validation', () => {
   it('writes a bare file name into the ZILLOW_OUTPUT_DIR root (fleet-audit#1357)', async () => {
     fetchHtml.mockResolvedValueOnce(page([listing(1, 1)], 1));
     fetchHtml.mockResolvedValueOnce(page([listing(11, 600_000)], 1)).mockResolvedValueOnce(page([], 1));
-    const s = await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, output_path: 'sj.json' });
+    const s = await sweep(client, { location: 'San Jose, CA', delay_ms: 0, output_path: 'sj.json' });
     expect(s.output_path).toBe(join(outRoot, 'sj.json'));
     expect(JSON.parse(readFileSync(join(outRoot, 'sj.json'), 'utf8')).results).toHaveLength(1);
   });
   it('refuses an absolute path outside the output root before any request (fleet-audit#1357)', async () => {
     const elsewhere = mkdtempSync(join(tmpdir(), 'sweep-elsewhere-'));
     await expect(
-      sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, output_path: join(elsewhere, 'settings.json') })
+      sweep(client, { location: 'San Jose, CA', delay_ms: 0, output_path: join(elsewhere, 'settings.json') })
     ).rejects.toThrow(/output directory/);
     expect(existsSync(join(elsewhere, 'settings.json'))).toBe(false);
     expect(fetchHtml).not.toHaveBeenCalled();
   });
   it('refuses a relative path that climbs out of the output root', async () => {
     await expect(
-      sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, output_path: '../../escape/z.json' })
+      sweep(client, { location: 'San Jose, CA', delay_ms: 0, output_path: '../../escape/z.json' })
     ).rejects.toThrow(/output directory/);
     expect(fetchHtml).not.toHaveBeenCalled();
   });
   it('rejects a path without a .json extension', async () => {
-    await expect(sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, output_path: join(outRoot, '.bashrc') })).rejects.toThrow(/\.json/);
+    await expect(sweep(client, { location: 'San Jose, CA', delay_ms: 0, output_path: join(outRoot, '.bashrc') })).rejects.toThrow(/\.json/);
     expect(fetchHtml).not.toHaveBeenCalled();
   });
   it('refuses to overwrite an existing file', async () => {
     const out = join(outRoot, 'z.json');
     writeFileSync(out, 'keep me');
-    await expect(sweepArea(client, { location: 'San Jose, CA', delay_ms: 0, output_path: out })).rejects.toThrow(/already exists/);
+    await expect(sweep(client, { location: 'San Jose, CA', delay_ms: 0, output_path: out })).rejects.toThrow(/already exists/);
     expect(readFileSync(out, 'utf8')).toBe('keep me');
     expect(fetchHtml).not.toHaveBeenCalled();
   });
@@ -288,7 +293,7 @@ describe('sweep is governed like the bulk tools (fleet-audit#1356)', () => {
     fetchHtml.mockResolvedValueOnce(page([listing(1, 1)], 5000)); // root: split
     fetchHtml.mockRejectedValueOnce(new BotWallError('/homes/x', 45)); // child 0 walled
     fetchHtml.mockResolvedValue(page([listing(50, 600_000)], 1)); // must never be reached
-    const s = await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0 });
+    const s = await sweep(client, { location: 'San Jose, CA', delay_ms: 0 });
     expect(fetchHtml).toHaveBeenCalledTimes(3);
     expect(s.complete).toBe(false);
     expect(s.blocked).toBe(true);
@@ -299,7 +304,7 @@ describe('sweep is governed like the bulk tools (fleet-audit#1356)', () => {
     const acquire = vi.fn(async () => {});
     fetchHtml.mockResolvedValueOnce(page([listing(1, 1)], 1)); // resolve
     fetchHtml.mockResolvedValueOnce(page([listing(11, 600_000), listing(12, 610_000)], 2)).mockResolvedValueOnce(page([], 2));
-    await sweepArea(client, { location: 'San Jose, CA', delay_ms: 0 }, { bucket: { acquire } as never });
+    await sweep(client, { location: 'San Jose, CA', delay_ms: 0 }, { bucket: { acquire } as never });
     expect(fetchHtml).toHaveBeenCalledTimes(3);
     expect(acquire).toHaveBeenCalledTimes(3);
   });

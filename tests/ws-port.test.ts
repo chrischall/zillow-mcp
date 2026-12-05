@@ -1,16 +1,34 @@
 // fleet-audit#916: ZILLOW_WS_PORT used to go through a bare Number(), so
 // 'abc' became NaN and the banner echoed the raw value. resolveWsPort
-// validates it (integer 1..65535), warns on stderr when it is set but
-// unusable, and reports the effective port the bridge will bind.
+// validates it (integer 1..65535) through mcp-utils' readPortEnv, warns on
+// stderr when it is set but unusable, and reports the effective port the
+// bridge will bind — which, with no override, is @fetchproxy/server's own
+// `FETCHPROXY_WS_PORT ?? 37149` default.
 import { describe, it, expect, vi } from 'vitest';
-import { DEFAULT_WS_PORT, resolveWsPort } from '../src/ws-port.js';
+import { FETCHPROXY_DEFAULT_PORT } from '@chrischall/mcp-utils/fetchproxy';
+import { resolveWsPort } from '../src/ws-port.js';
 
 describe('resolveWsPort', () => {
-  it('defaults to 37149 with no warning when ZILLOW_WS_PORT is unset', () => {
+  it('defaults to the fleet bridge port with no warning when nothing is set', () => {
     const warn = vi.fn();
     expect(resolveWsPort({}, warn)).toEqual({ port: undefined, effectivePort: 37149 });
-    expect(DEFAULT_WS_PORT).toBe(37149);
+    expect(FETCHPROXY_DEFAULT_PORT).toBe(37149);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('leaves the port unset but reports FETCHPROXY_WS_PORT as the effective port', () => {
+    const warn = vi.fn();
+    expect(resolveWsPort({ FETCHPROXY_WS_PORT: '41000' }, warn)).toEqual({
+      port: undefined,
+      effectivePort: 41000,
+    });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('ZILLOW_WS_PORT wins over FETCHPROXY_WS_PORT', () => {
+    expect(
+      resolveWsPort({ ZILLOW_WS_PORT: '40000', FETCHPROXY_WS_PORT: '41000' }, vi.fn())
+    ).toEqual({ port: 40000, effectivePort: 40000 });
   });
 
   it('treats an empty / whitespace value as unset, without warning', () => {
@@ -37,7 +55,7 @@ describe('resolveWsPort', () => {
         effectivePort: 37149,
       });
       expect(warn).toHaveBeenCalledTimes(1);
-      const msg = String(warn.mock.calls[0][0]);
+      const msg = String(warn.mock.calls[0]![0]);
       expect(msg).toContain('ZILLOW_WS_PORT');
       expect(msg).toContain('1-65535');
       expect(msg).toContain('37149');
@@ -52,13 +70,16 @@ describe('resolveWsPort', () => {
   it('defaults to process.env and console.error', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const prev = process.env.ZILLOW_WS_PORT;
+    const prevFp = process.env.FETCHPROXY_WS_PORT;
     process.env.ZILLOW_WS_PORT = 'nope';
+    delete process.env.FETCHPROXY_WS_PORT;
     try {
       expect(resolveWsPort().effectivePort).toBe(37149);
       expect(spy).toHaveBeenCalledTimes(1);
     } finally {
       if (prev === undefined) delete process.env.ZILLOW_WS_PORT;
       else process.env.ZILLOW_WS_PORT = prev;
+      if (prevFp !== undefined) process.env.FETCHPROXY_WS_PORT = prevFp;
       spy.mockRestore();
     }
   });

@@ -49,7 +49,7 @@ src/
   index.ts              # entry — builds FetchproxyTransport, ZillowClient,
                         #   registers tool groups, connects stdio transport
   registrars.ts         # buildTools(sessions) — the served registrar list,
-                        #   shared with tests/hints.test.ts + index.test.ts
+                        #   shared with tests/_tools.ts
   transport.ts          # ZillowTransport interface
   transport-fetchproxy.ts # thin delegate over mcp-utils' createFetchproxyTransport
                         #   (FetchproxyServer construction + start/close/status +
@@ -66,10 +66,10 @@ src/
   sessions.ts           # re-exports SessionRegistry from
                         #   @chrischall/mcp-utils/session (fleet-shared)
   tools/
-    hints.ts            # _meta.mint context-group hints (group `home`;
-                        #   saved searches = the one canonical whats-new read,
-                        #   view: brief) + the wrapper that adds them to tools
-                        #   registered by shared realty-core/mcp-utils registrars
+    hints.ts            # _meta.mint context-group hints via mcp-utils/mint
+                        #   (group `home`; saved searches = the one canonical
+                        #   whats-new read, view: brief) + withHint, which adds
+                        #   a hint to realty-core's calculator registrars
     search.ts           # zillow_search_properties (buildSearchQueryState + formatListing),
                         #   runRegionSearch (paging + completeness meta), zillow_sweep_area
     properties.ts       # zillow_get_property + the shared fetchPropertyRecord
@@ -96,7 +96,10 @@ src/
                         #    registerSessionTools, bound to the zillow prefix)
     healthcheck.ts      # zillow_healthcheck (bridge round-trip diagnostics)
 
-tests/                  # 1:1 mirror of src/, plus tests/helpers.ts harness.
+tests/                  # 1:1 mirror of src/. The contract tests (hints,
+                        #   annotations, packaging, version sync, server boot)
+                        #   use the @chrischall/mcp-utils/test kit over the
+                        #   served tools/list from tests/_tools.ts.
                         #   All tests mock ZillowClient.{fetchHtml,fetchJson}.
 ```
 
@@ -105,11 +108,12 @@ Each `tools/*.ts` file exports `registerXxxTools(server, client)` (or `(server)`
 ## Commands
 
 ```bash
-npm run build          # tsc --noEmit + esbuild bundle → dist/bundle.js
-npm test               # vitest, mocked transport, no network
+npm run build          # tsc --noEmit + mcp-utils-bundle → dist/bundle.js
+npm test               # typecheck (src + tests) + vitest, mocked transport, no network
 npm run test:watch
 npm run test:coverage  # v8 coverage, no thresholds
-npx tsc --noEmit       # typecheck only
+npm run typecheck      # typecheck only (tsconfig.test.json: src + tests)
+npm run skills:check   # generated SKILL.md sections are current (after build)
 node dist/bundle.js    # launch the MCP server over stdio (also opens WS)
 ```
 
@@ -120,7 +124,7 @@ No env vars required. Auth lives in the user's signed-in zillow.com tab via the 
 Optional:
 
 ```
-ZILLOW_WS_PORT=37149   # override the fetchproxy WebSocket port
+ZILLOW_WS_PORT=40000   # override the fetchproxy WebSocket port (unset: FETCHPROXY_WS_PORT ?? 37149)
 ZILLOW_COMMUNITIES_FILE=/path/to/communities.json     # override the community vocabulary (JSON string array)
 ZILLOW_LOCALITY_ALIASES_FILE=/path/to/aliases.json   # override the locality aliases (JSON array of [a, b] pairs)
 ZILLOW_DEBUG=1         # verbose fetchproxy transport logging to stderr
@@ -131,7 +135,7 @@ ZILLOW_OUTPUT_DIR=/path # where zillow_sweep_area writes output_path files (defa
 
 - All tools prefixed `zillow_*`.
 - Tool return shape: `minifiedResult(data)` imported from `@chrischall/mcp-utils` → `{ content: [{ type: 'text', text: JSON.stringify(data) }] }`. Don't hand-roll the wrapper, and don't reintroduce a local re-export seam for it — importing straight from the barrel is what keeps a fleet-wide pass from landing the symbol twice in one file.
-- Tool annotations: every tool sets `title`, `readOnlyHint: true`, `idempotentHint: true`, and `openWorldHint`. The last is `true` for network-bound tools and `false` for the local-only computation/registry tools. The session-registry tools (`register_session`, `set_active_session`) are the only writes, and come from the shared `@chrischall/mcp-utils/session` registration — they mutate in-memory state, not zillow.com. One documented exception: `zillow_sweep_area` sets `readOnlyHint: false` because its optional `output_path` writes a local JSON file (confined to `ZILLOW_OUTPUT_DIR`, default `~/Downloads/zillow-mcp`; `.json` only, never overwriting an existing file); it is still read-only against Zillow. All three writes set an explicit `destructiveHint: false` (the spec defaults it to true): the sweep only ever creates a new file, and the session writes are undone by `zillow_set_active_session`. The shared session registrar exposes no annotation option, so `src/tools/sessions.ts` adds it through a server view; `tests/tool-annotations.test.ts` pins every write's classification and every tool's `openWorldHint` off `tools/list`.
+- Tool annotations: every tool sets `title`, `readOnlyHint: true`, `idempotentHint: true`, and `openWorldHint`. The last is `true` for network-bound tools and `false` for the local-only computation/registry tools. The session-registry tools (`register_session`, `set_active_session`) are the only writes, and come from the shared `@chrischall/mcp-utils/session` registration — they mutate in-memory state, not zillow.com. One documented exception: `zillow_sweep_area` sets `readOnlyHint: false` because its optional `output_path` writes a local JSON file (confined to `ZILLOW_OUTPUT_DIR`, default `~/Downloads/zillow-mcp`; `.json` only, never overwriting an existing file); it is still read-only against Zillow. All three writes set an explicit `destructiveHint: false` (the spec defaults it to true): the sweep only ever creates a new file, and the session writes are undone by `zillow_set_active_session`. `src/tools/sessions.ts` passes the session writes' `destructiveHint: false` through the shared registrar's `annotations` option; `tests/tool-annotations.test.ts` pins every write's classification and every tool's `openWorldHint` off `tools/list`.
 - Path-only inputs to `ZillowClient`: pass `/some/path?with=query`, never a full URL. `FetchproxyTransport` prepends `https://www.zillow.com`. When a tool takes a `url` arg from the user, reduce it via `urlToPath` from `src/url.ts`.
 - Write a failing test before implementation (TDD).
 - ESM + NodeNext: imports use `.js` extensions even for `.ts` source.
@@ -148,37 +152,14 @@ On a hosted deployment (`isHostedEnv`: `MCP_DATA_DIR` or `MCP_BLOB_BASE_URL` set
 - **Saved-data field names drift.** `pageProps.savedSearches` was renamed to `userSavedSearches` in at least one redeploy. `src/tools/saved.ts::findSavedSearches` checks the canonical name first, then walks all array fields for a shape-match (`searchQueryState` or `filterState` in the first element).
 - **Sign-in detection.** `src/client.ts::throwIfSignInPage` flags `/user/login` redirects, `?login=true` URL params, and the DataDome captcha interstitial (body matches `captcha-delivery` AND body < 80KB — the guard avoids matching the same string in large SSR pages that mention it in passing). We deliberately do NOT body-match `/user/login` since every signed-in Zillow page has a "Sign in" link in its nav that would false-positive.
 
-## Publishing constraints
+## Publishing and versioning
 
-The MCP Registry's [server.schema.json](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json) caps `server.json`'s `description` at **100 characters**. Values over that fail `mcp-publisher publish` with HTTP 422 (`validation failed: expected length <= 100, location: body.description`). The other description fields (`manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) have no published length constraint and can stay longer.
-
-Sanity-check before committing a description change:
-
-```bash
-jq -r '.description | length' server.json
-```
-
-## Versioning
-
-Version appears in SEVEN files — all must match:
-
-1. `package.json` → `"version"`
-2. `package-lock.json` → kept in sync by `npm install --package-lock-only`
-3. `src/index.ts` → `VERSION` const (annotated with `// x-release-please-version`) + startup banner
-4. `manifest.json` → `"version"`
-5. `server.json` → `"version"` and `packages[].version`
-6. `.claude-plugin/plugin.json` → `"version"`
-7. `.claude-plugin/marketplace.json` → `metadata.version` + `plugins[].version`
-
-`release-please-config.json` registers all of these as `extra-files` so the release-please workflow rewrites them in one PR per release.
-
-### Release flow
-
-Commits land on `main` via PR. release-please (`.github/workflows/release-please.yml`) opens or updates a release PR whenever Conventional-Commit messages (`feat:`, `fix:`, etc.) accumulate. Merging the release PR creates the tag and a GitHub Release; the `publish` job then packs `.mcpb` + `.skill`, publishes to npm with provenance, and pushes to the MCP Registry.
-
-### Important
-
-Do NOT manually bump versions or create tags unless the user explicitly asks. release-please owns versioning.
+The `server.json` description limit, the version-bearing files and their
+release-please registration, and "release-please owns versions" are fleet
+rules: see `docs/fleet-conventions.md` in
+[`chrischall/workflows`](https://github.com/chrischall/workflows). The one
+repo-specific fact: this server's version marker is the `VERSION` line in
+`src/index.ts` (`// x-release-please-version`).
 
 <!-- pr-workflow:v3 -->
 ## Pull requests & release notes
@@ -197,4 +178,3 @@ write-verification, transport archetypes, testing traps) live in
 - Don't add IP-rotation or TLS-impersonation libraries. The whole design is "every request rides the user's own browser session via fetchproxy." Adding cycletls / curl-impersonate / Playwright would replace that with a separate stand-in identity — which both defeats the design and adds engineering surface.
 - Don't paste cookies or env-configure auth. Auth lives in the browser.
 - Don't register tools that can't be tested against a mock `ZillowClient`. All tool logic should be behind `fetchJson` / `fetchHtml` so tests can drive it without a real WS.
-- Don't bump versions speculatively. release-please owns that.

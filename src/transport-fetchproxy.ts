@@ -35,7 +35,6 @@ import type {
   ServerFetchResult,
   ZillowTransport,
 } from './transport.js';
-import { DEFAULT_WS_PORT } from './ws-port.js';
 
 // Re-export typed errors so callers importing from this module keep working.
 export {
@@ -83,9 +82,10 @@ export class FetchproxyTransport implements ZillowTransport {
   private readonly inner: SharedFetchproxyTransport;
 
   constructor(opts: FetchproxyTransportOptions) {
-    const port = opts.port ?? DEFAULT_WS_PORT;
     this.inner = createFetchproxyTransport<SharedFetchproxyTransport>({
-      port,
+      // Unset unless overridden, so @fetchproxy/server's own
+      // `FETCHPROXY_WS_PORT ?? 37149` default applies.
+      ...(opts.port !== undefined ? { port: opts.port } : {}),
       serverName: opts.server ?? 'zillow-mcp',
       version: opts.version,
       // Subdomains of zillow.com (www, photos, etc.) match automatically.

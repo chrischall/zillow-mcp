@@ -1,6 +1,6 @@
 ---
 name: zillow
-description: Look up real-estate listings, property details, Zestimates, saved searches/homes, and market reports on Zillow via MCP. Triggers on phrases like "find homes in", "what's the Zestimate for", "show my saved Zillow homes", "what's my saved Zillow search seeing", "what does Zillow say about", "Zillow market report for", or any request involving Zillow properties, prices, or your saved Zillow activity. Requires zillow-mcp installed and the ContextMint Bridge extension active (see Setup below).
+description: Look up real-estate listings, property details, Zestimates, saved searches/homes, and market reports on Zillow via MCP. Triggers on phrases like "find homes in", "what's the Zestimate for", "show my saved Zillow homes", "what's my saved Zillow search seeing", "what does Zillow say about", "Zillow market report for", or any request involving Zillow properties, prices, or your saved Zillow activity. Requires zillow-mcp (local or the hosted claude.ai connector) and the ContextMint Bridge extension active (see Setup below).
 ---
 
 # zillow-mcp
@@ -12,11 +12,18 @@ MCP server for Zillow — natural-language access to listings, property records,
 
 > ⚠️ Zillow does not publish a public consumer API. This server uses the same private endpoints the zillow.com web app calls, dispatched through your own signed-in browser tab via the ContextMint Bridge extension. Use at your own discretion.
 
+<!-- fleet:setup -->
 ## Setup
 
-### 1. Install zillow-mcp
+### Hosted (claude.ai connector)
 
-`.mcp.json` (project) or `~/.claude/mcp.json` (global):
+Add `https://mcp.nullnet.app/c/<account>/zillow/mcp` as a custom connector in claude.ai (Settings → Connectors), with your mcp-host account name for `<account>`. Nothing runs on your machine, but your browser does: the hosted server reaches Zillow through your signed-in tab, so the ContextMint Bridge steps below still apply.
+
+### Local (Claude Code, Claude Desktop, any MCP client)
+
+Claude Desktop: install the `.mcpb` from the [releases](https://github.com/chrischall/zillow-mcp/releases).
+
+Anywhere else, add it to `.mcp.json` in your project (or `~/.claude.json`):
 
 ```json
 {
@@ -29,18 +36,27 @@ MCP server for Zillow — natural-language access to listings, property records,
 }
 ```
 
-### 2. Install the ContextMint Bridge extension (one-time, shared across all fetchproxy-based MCPs)
+| Variable | Required | What |
+| --- | --- | --- |
+| `ZILLOW_WS_PORT` | no | Override the fetchproxy WebSocket port (default 37149). |
+| `ZILLOW_COMMUNITIES_FILE` | no | Path to a JSON file containing a string array that overrides the default community vocabulary used for feature extraction. |
+| `ZILLOW_LOCALITY_ALIASES_FILE` | no | Path to a JSON file of [a, b] locality pairs (each registered both ways) that overrides the default locality aliases used by the address resolver. |
+| `ZILLOW_DEBUG` | no | Set to 1 for verbose fetchproxy transport logging to stderr. |
+| `ZILLOW_OUTPUT_DIR` | no | Directory zillow_sweep_area writes its optional output_path JSON files into (default: ~/Downloads/zillow-mcp). Paths outside it are refused. |
+| `FETCHPROXY_WS_HOST` | no | Bind interface for the fetchproxy concentrator, a literal IP only (default 127.0.0.1). Keep on loopback; it exists for hosted deployments that run each MCP in its own network namespace. |
+| `FETCHPROXY_IDENTITY_DIR` | no | Absolute path where the fetchproxy long-term identity keypair is stored (default ~/.fetchproxy/identity/). |
 
-Get it from the [ContextMint Bridge releases](https://github.com/nullnet-app/contextmint-bridge/releases):
+### Browser bridge (ContextMint Bridge)
 
-- **Chrome:** download the Chrome zip, unzip it, then `chrome://extensions` → Developer mode → Load unpacked → pick the unzipped folder.
-- **Safari:** not available yet — it will ship inside the ContextMint app, which has no public download. Use Chrome for now.
+Zillow is reached through your own signed-in browser tab, so it needs the **ContextMint Bridge** extension (the renamed fetchproxy extension, same maintainer):
 
-ContextMint Bridge is the renamed fetchproxy extension from the same maintainer (source: [nullnet-app/contextmint-bridge](https://github.com/nullnet-app/contextmint-bridge)); build it yourself or verify the zip with `shasum -a 256 -c contextmint-bridge-chrome-<version>.zip.sha256`.
+- **Install:** from the Chrome Web Store or, for Safari, the App Store (both list it as ContextMint Bridge); or load the Chrome zip from [nullnet-app/contextmint-bridge releases](https://github.com/nullnet-app/contextmint-bridge/releases) unpacked (`chrome://extensions` → Developer mode → Load unpacked), verifying it first with `shasum -a 256 -c contextmint-bridge-chrome-<version>.zip.sha256`.
+- **Sign in** to Zillow in that browser and leave a tab open.
+- **Pair once:** the first call prints an 8-digit pair code (`NNNN-NNNN`); check it matches the extension popup and approve. The approval persists.
+- **Two browsers with the extension?** The other one prints a fresh pair code on every call while the call still succeeds. Do not approve those codes.
+<!-- /fleet:setup -->
 
-### 3. Open zillow.com and sign in.
-
-That's it. No API keys, no env vars.
+Open zillow.com in the paired browser and sign in. No API keys. `zillow_get_saved_searches` / `zillow_get_saved_homes` need the signed-in session; the public tools work either way.
 
 ## Tools
 
@@ -139,31 +155,20 @@ does not declare it, so zod drops the unknown key and the call runs exactly as
 it would have. Nothing warns you, so a successful call is not evidence the
 rung was honoured.
 
+<!-- fleet:context-groups -->
 ## In context groups
 
-zillow-mcp is a member of the **home** group (mcp-host context groups; every
-tool except `zillow_healthcheck` carries `_meta.mint` with `domain: "home"`).
+Zillow is a member of the **home** group (mcp-host context groups): 20 of 21 tools carry `_meta.mint`; `zillow_healthcheck` carries none.
 
-- **Canonical read:** `zillow_get_saved_searches` answers **what's new** —
-  "anything new on my saved searches?" — with `view: "brief"`, one line per
-  search: `name — <last update, ISO date | no date> — <N new | no new listings | new count unknown>`
-  (`new count unknown` when Zillow omits a search's new-listing count — it is
-  not a claim that nothing is new). No saved searches answers the single note
-  line `-- none`, and a search whose own name starts with `-- ` or `\` is
-  escaped with one leading `\` so it never reads as a note.
-  It takes no date range and declares **no subject**: a saved search is a
-  query, not a person, property or account, so there is no listable set to
-  publish as an enum.
-- Nothing here answers **what's due** or **what's on**; every other read is a
-  `lookup` (search, property, history, market), the calculators and session
-  tools are `other`.
-- **A compound ask** looks like "what's new at home — any new listings on my
-  saved searches, and is the pool heater on?": the group fans out to this
-  canonical read beside the other home members' and reads back one line each.
-- **Browser-bridged:** every call rides the signed-in zillow.com tab through the
-  ContextMint Bridge, so when the browser is not open (or the extension is not
-  connected) the group answers that Zillow **needs your browser open** rather
-  than an empty list.
+- **Canonical read:** `zillow_get_saved_searches` answers **what's new**.
+- Nothing here answers **what's due** or **what's on**.
+- Every other hinted tool, by intent:
+  - **lookup:** `zillow_search_properties`, `zillow_sweep_area`, `zillow_get_property`, `zillow_get_zestimate_history`, `zillow_get_saved_homes`, `zillow_get_market_report`, `zillow_get_price_history`, `zillow_get_tax_history`, `zillow_compare_properties`, `zillow_get_property_photos`, `zillow_get_by_address`, `zillow_bulk_get`, `zillow_resolve_addresses`
+  - **other:** `zillow_calculate_mortgage`, `zillow_calculate_affordability`, `zillow_estimate_rent_vs_buy`, `zillow_register_session`, `zillow_set_active_session`, `zillow_get_session_context`
+- **Browser-bridged:** every call rides your signed-in tab through the ContextMint Bridge, so when the browser is closed (or the extension is not connected) the group answers that Zillow needs your browser open, rather than an empty list.
+<!-- /fleet:context-groups -->
+
+The brief line for `zillow_get_saved_searches` is `name — <last update, ISO date | no date> — <N new | no new listings | new count unknown>` (`new count unknown` when Zillow omits a search's new-listing count — it is not a claim that nothing is new). It takes no date range and declares **no subject**: a saved search is a query, not a person, property or account, so there is no listable set to publish as an enum. A compound ask looks like "what's new at home — any new listings on my saved searches, and is the pool heater on?": the group fans out to this canonical read beside the other home members' and reads back one line each.
 
 ## Trigger examples
 

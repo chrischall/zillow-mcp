@@ -1,6 +1,7 @@
 // Shared types + format/normalize helpers for price + tax history; breaks the properties <-> history cycle.
 
 import { mapEventType } from '@chrischall/realty-core';
+import { toIsoDateUtc } from '@chrischall/mcp-utils';
 
 export interface RawPriceHistoryEntry {
   date?: string;
@@ -111,7 +112,7 @@ export function formatPriceEvent(raw: RawPriceHistoryEntry): FormattedPriceEvent
   const date =
     raw.date ??
     (typeof raw.time === 'number'
-      ? new Date(raw.time).toISOString().slice(0, 10)
+      ? toIsoDateUtc(new Date(raw.time))
       : undefined);
   return {
     date,

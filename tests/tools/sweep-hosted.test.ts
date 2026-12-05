@@ -7,6 +7,11 @@ import { McpToolError } from '@chrischall/mcp-utils';
 import type { ZillowClient } from '../../src/client.js';
 import { sweepArea, type RawListing } from '../../src/tools/search.js';
 
+/** sweepArea's result union, widened to the optional keys the assertions read. */
+type SweepView = Awaited<ReturnType<typeof sweepArea>> &
+  Partial<{ results: Array<{ zpid: string }>; output_url: string; output_expires_at: string; output_file: string; note: string }>;
+const sweep = (...a: Parameters<typeof sweepArea>) => sweepArea(...a) as Promise<SweepView>;
+
 // Hosted deployments (mcp-host) share no filesystem with the caller: an
 // `output_path` written to the runner's disk is unreachable. There the sweep
 // file goes to the blob store as a zip behind a signed link instead.
@@ -86,7 +91,7 @@ afterEach(() => {
 describe('sweep output_path on a hosted deployment with a blob store', () => {
   it('uploads a zip holding the named .json file and returns a signed link, never touching disk', async () => {
     queueSweep([listing(11, 600_000), listing(12, 610_000)]);
-    const s = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: 'area.json' }, { env: BLOB_ENV });
+    const s = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: 'area.json' }, { env: BLOB_ENV });
 
     expect(puts).toHaveLength(1);
     expect(puts[0]!.url.startsWith(`${BASE}/exp/`)).toBe(true);
@@ -109,7 +114,7 @@ describe('sweep output_path on a hosted deployment with a blob store', () => {
 
   it('uses only the base name of an absolute or nested output_path', async () => {
     queueSweep([listing(11, 600_000)]);
-    const s = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: '/somewhere/else/deep.json' }, { env: BLOB_ENV });
+    const s = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: '/somewhere/else/deep.json' }, { env: BLOB_ENV });
     expect(s.output_file).toBe('deep.json');
     expect([...unzip(puts[0]!.bytes).keys()]).toEqual(['deep.json']);
     expect(existsSync('/somewhere/else/deep.json')).toBe(false);
@@ -117,12 +122,12 @@ describe('sweep output_path on a hosted deployment with a blob store', () => {
 
   it('falls back to a default entry name when sanitizing loses the .json extension', async () => {
     queueSweep([listing(11, 600_000)]);
-    const s = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: 'a..json' }, { env: BLOB_ENV });
+    const s = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: 'a..json' }, { env: BLOB_ENV });
     expect(s.output_file).toBe('zillow-sweep.json');
   });
 
   it('still rejects a non-.json output_path before any request', async () => {
-    await expect(sweepArea(client, { location: 'x', delay_ms: 0, output_path: 'notes.sh' }, { env: BLOB_ENV })).rejects.toThrow(/\.json/);
+    await expect(sweep(client, { location: 'x', delay_ms: 0, output_path: 'notes.sh' }, { env: BLOB_ENV })).rejects.toThrow(/\.json/);
     expect(fetchHtml).not.toHaveBeenCalled();
   });
 
@@ -142,7 +147,7 @@ describe('sweep output_path on a hosted deployment with a blob store', () => {
     putStatus = 500;
     queueSweep([listing(11, 600_000)]);
     await expect(
-      sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: 'area.json' }, { env: BLOB_ENV })
+      sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: 'area.json' }, { env: BLOB_ENV })
     ).rejects.toThrow();
   });
 });
@@ -151,7 +156,7 @@ describe('sweep on a hosted deployment with no blob store', () => {
   const HOSTED_NO_STORE = { MCP_DATA_DIR: '/data' };
 
   it('refuses output_path before any request instead of writing the runner disk', async () => {
-    const err = await sweepArea(client, { location: 'x', delay_ms: 0, output_path: 'area.json' }, { env: HOSTED_NO_STORE }).catch((e: unknown) => e);
+    const err = await sweep(client, { location: 'x', delay_ms: 0, output_path: 'area.json' }, { env: HOSTED_NO_STORE }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(McpToolError);
     expect((err as McpToolError).message).toMatch(/output_path/);
     expect((err as McpToolError).message).toMatch(/omit/i);
@@ -161,13 +166,13 @@ describe('sweep on a hosted deployment with no blob store', () => {
 
   it('returns results inline when they fit', async () => {
     queueSweep([listing(11, 600_000)]);
-    const s = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: HOSTED_NO_STORE });
+    const s = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: HOSTED_NO_STORE });
     expect(s.results?.map((r) => r.zpid)).toEqual(['11']);
   });
 
   it('refuses inline results over the hosted response cap with too_large', async () => {
     queueSweep([listing(11, 600_000), listing(12, 610_000)]);
-    const err = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: HOSTED_NO_STORE, inlineMaxBytes: 200 }).catch((e: unknown) => e);
+    const err = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: HOSTED_NO_STORE, inlineMaxBytes: 200 }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(McpToolError);
     expect((err as McpToolError).kind).toBe('too_large');
   });
@@ -176,7 +181,7 @@ describe('sweep on a hosted deployment with no blob store', () => {
 describe('sweep inline results over the hosted cap with a blob store', () => {
   it('delivers the full set as a link instead of an oversized inline reply', async () => {
     queueSweep([listing(11, 600_000), listing(12, 610_000)]);
-    const s = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: BLOB_ENV, inlineMaxBytes: 200 });
+    const s = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: BLOB_ENV, inlineMaxBytes: 200 });
     expect(s).not.toHaveProperty('results');
     expect(s.output_url).toMatch(/part-0001\.zip/);
     expect(s.output_file).toBe('zillow-sweep.json');
@@ -187,7 +192,7 @@ describe('sweep inline results over the hosted cap with a blob store', () => {
 
   it('keeps small inline results inline', async () => {
     queueSweep([listing(11, 600_000)]);
-    const s = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: BLOB_ENV });
+    const s = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: BLOB_ENV });
     expect(s.results).toHaveLength(1);
     expect(puts).toHaveLength(0);
   });
@@ -196,13 +201,13 @@ describe('sweep inline results over the hosted cap with a blob store', () => {
 describe('sweep locally (no hosted env) is unchanged', () => {
   it('writes output_path to disk and ignores the inline cap', async () => {
     queueSweep([listing(11, 600_000), listing(12, 610_000)]);
-    const s = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: 'area.json' }, { env: {} });
+    const s = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0, output_path: 'area.json' }, { env: {} });
     expect(s.output_path).toBe(join(outRoot, 'area.json'));
     expect(JSON.parse(readFileSync(join(outRoot, 'area.json'), 'utf8')).results).toHaveLength(2);
     expect(puts).toHaveLength(0);
 
     queueSweep([listing(11, 600_000), listing(12, 610_000)]);
-    const inline = await sweepArea(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: {}, inlineMaxBytes: 10 });
+    const inline = await sweep(client, { location: 'Exampletown, ZZ', delay_ms: 0 }, { env: {}, inlineMaxBytes: 10 });
     expect(inline.results).toHaveLength(2);
   });
 });

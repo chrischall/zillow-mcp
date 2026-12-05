@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ZillowClient } from '../client.js';
-import { minifiedResult } from '@chrischall/mcp-utils';
+import { minifiedResult, toIsoDateUtc } from '@chrischall/mcp-utils';
 import { fetchPropertyRecord, zpidSchema } from './properties.js';
 import { seriesAvailabilityNote } from './series-note.js';
 import { homeMeta } from './hints.js';
@@ -53,7 +53,7 @@ function pointsFromChart(chart: RawHomeValueChart | undefined): ZestimatePoint[]
       const date =
         p.date ??
         (typeof p.x === 'number'
-          ? new Date(p.x).toISOString().slice(0, 10)
+          ? toIsoDateUtc(new Date(p.x))
           : undefined);
       const value = p.value ?? p.y;
       if (!date || typeof value !== 'number') return null;

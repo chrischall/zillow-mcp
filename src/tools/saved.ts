@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ZillowClient } from '../client.js';
-import { minifiedResult } from '@chrischall/mcp-utils';
+import { briefDate, briefLine, briefResult, minifiedResult } from '@chrischall/mcp-utils';
 import { extractNextData, getPageProps } from '../next-data.js';
 import { findArrayByShape } from '../page-props.js';
 import type { SessionRegistry } from '../sessions.js';
@@ -157,34 +157,23 @@ function formatHome(raw: RawSavedHome) {
   };
 }
 
-const BRIEF_MAX = 120;
-
-/** An ISO calendar date (`YYYY-MM-DD`) from Zillow's timestamp, or `no date`. */
-function briefDate(v: unknown): string {
-  if (typeof v !== 'string' && typeof v !== 'number') return 'no date';
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? 'no date' : d.toISOString().slice(0, 10);
-}
-
 /**
- * One saved search as one line, `name — <ISO date | no date> — <status>`, at
- * most 120 characters (the name is shortened). The date is the search's last
- * update (`updatedAt`); the status is Zillow's new-listing count (`newCount`),
- * the one field that answers "anything new?". A search without that field
- * says so rather than claiming nothing is new. A name starting with `-- ` or
- * `\` is escaped with one leading `\` so it can never read as a note line
- * (the gateway strips one backslash from every item line).
+ * One saved search as one brief line (mcp-utils' `briefLine`):
+ * `name — <ISO date | no date> — <status>`, at most 120 characters, the name
+ * cut first and escaped so it can never read as a note. The date is the
+ * search's last update (`updatedAt`, read in the user's zone); the status is
+ * Zillow's new-listing count (`newCount`), the one field that answers
+ * "anything new?". A search without that field says so rather than claiming
+ * nothing is new.
  */
 export function briefSearchLine(raw: RawSavedSearch): string {
-  const plain = typeof raw.name === 'string' && raw.name.trim() !== '' ? raw.name.trim() : '(unnamed search)';
-  const name = plain.startsWith('-- ') || plain.startsWith('\\') ? `\\${plain}` : plain;
   const n = raw.newCount;
   const status =
     typeof n !== 'number' ? 'new count unknown' : n > 0 ? `${n} new` : 'no new listings';
-  const tail = ` — ${briefDate(raw.updatedAt)} — ${status}`;
-  const room = BRIEF_MAX - tail.length;
-  const shown = name.length > room ? `${name.slice(0, Math.max(room - 1, 0))}…` : name;
-  return `${shown}${tail}`;
+  return briefLine(
+    { title: raw.name, date: briefDate(raw.updatedAt), status },
+    { untitled: '(unnamed search)' }
+  );
 }
 
 export function registerSavedTools(
@@ -246,7 +235,9 @@ export function registerSavedTools(
       const pageProps = getPageProps(nextData);
       const searches = findSavedSearches(pageProps);
       if (view === 'brief') {
-        return { content: [{ type: 'text' as const, text: searches.length === 0 ? '-- none' : searches.map(briefSearchLine).join('\n') }] };
+        return briefResult(searches.map(briefSearchLine), {
+          whoWrote: 'Saved-search names are written by the Zillow account holder.',
+        });
       }
       return minifiedResult(searches.map(formatSearch));
     }

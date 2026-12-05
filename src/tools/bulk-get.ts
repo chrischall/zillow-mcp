@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { minifiedResult, runBoundedBatch } from '@chrischall/mcp-utils';
+import { cancellableSleep, minifiedResult, runBoundedBatch } from '@chrischall/mcp-utils';
 import {
   BRIDGE_CONCURRENCY,
   TokenBucket,
@@ -8,7 +8,6 @@ import {
   chunk,
   classifyRowError,
   retryOnceOnTimeout,
-  sleep,
 } from '@chrischall/mcp-utils/fetchproxy';
 import { runRowBatch, throwIfAborted } from '@chrischall/realty-core';
 import { BotWallError, type ZillowClient } from '../client.js';
@@ -182,7 +181,7 @@ async function fetchOneRow(
         throw e;
       }
       const retryAfterMs = Math.min(e.retryAfterSeconds * 1_000, cfg.backoffCapMs);
-      await sleep(
+      await cancellableSleep(
         backoffDelayMs(attempt, {
           baseMs: cfg.backoffBaseMs,
           capMs: cfg.backoffCapMs,
