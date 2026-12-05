@@ -7,7 +7,7 @@ import {
   type AffordabilityResult,
 } from '@chrischall/realty-core';
 import { minifiedResult } from '@chrischall/mcp-utils';
-import { homeMeta, withSharedRegistrarMeta } from './hints.js';
+import { homeMeta, MONEY_ALIASES, withHint } from './hints.js';
 
 /**
  * Two local-only financial calculators. No network, no Zillow data —
@@ -239,7 +239,7 @@ function round2(n: number): number {
 export function registerAffordabilityTools(server: McpServer): void {
   // Shared realty-core registrar (fleet-audit#1090): same schema / DTI
   // bounds zillow already had, plus the MAX_LOAN_TERM_YEARS cap.
-  registerAffordabilityTool(withSharedRegistrarMeta(server), {
+  registerAffordabilityTool(withHint(server, homeMeta('other', { aliases: MONEY_ALIASES })), {
     z,
     prefix: 'zillow',
     toResult: minifiedResult,

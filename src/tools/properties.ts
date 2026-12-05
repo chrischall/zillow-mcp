@@ -11,7 +11,7 @@ import {
   TAX_SENTINEL_THRESHOLD,
 } from '@chrischall/realty-core';
 import { type ZillowClient } from '../client.js';
-import { minifiedResult } from '@chrischall/mcp-utils';
+import { minifiedResult, toIsoDateUtc } from '@chrischall/mcp-utils';
 import { extractNextData, getPageProps } from '../next-data.js';
 import { isPathUnder, urlToPath } from '../url.js';
 import {
@@ -538,7 +538,7 @@ export function findLastSold(
   if (!top || top.price === null) return null;
   const date =
     typeof top.date === 'number'
-      ? new Date(top.date).toISOString().slice(0, 10)
+      ? toIsoDateUtc(new Date(top.date))
       : top.date.slice(0, 10);
   return { date, price: top.price };
 }
