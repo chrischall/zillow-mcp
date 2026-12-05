@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { expectMintHintContract, listRegisteredTools, mintHintReport } from '@chrischall/mcp-utils/test';
-import type { ZillowClient } from '../src/client.js';
-import { buildTools } from '../src/registrars.js';
-import { SessionRegistry } from '../src/sessions.js';
+import { expectMintHintContract, mintHintReport } from '@chrischall/mcp-utils/test';
+import { servedTools } from './_tools.js';
 
 /**
  * Context-group hints (`_meta.mint`), asserted on `tools/list` — what a host
@@ -11,7 +9,6 @@ import { SessionRegistry } from '../src/sessions.js';
  * table below is this repo's decision. The brief view is pinned in
  * tests/brief.test.ts.
  */
-const client = {} as ZillowClient;
 
 /** The tools each intent covers — this table is the assertion. */
 const EXPECTED_BY_INTENT: Record<string, string[]> = {
@@ -41,10 +38,9 @@ const EXPECTED_BY_INTENT: Record<string, string[]> = {
   ],
 };
 
-let tools: Awaited<ReturnType<typeof listRegisteredTools>>;
+let tools: Awaited<ReturnType<typeof servedTools>>;
 beforeAll(async () => {
-  const sessions = new SessionRegistry();
-  tools = await listRegisteredTools(buildTools(sessions).map((register) => (server) => register(server, client)));
+  tools = await servedTools();
 });
 
 describe('_meta.mint on tools/list', () => {
