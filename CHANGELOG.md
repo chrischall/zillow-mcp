@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.3.3](https://github.com/chrischall/zillow-mcp/compare/v1.3.2...v1.3.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#353](https://github.com/chrischall/zillow-mcp/issues/353)) ([e568edb](https://github.com/chrischall/zillow-mcp/commit/e568edbd5a9e5619dc222878c64268377d8729ad))
+* **deps:** Bump @chrischall/mcp-utils from 3.13.2 to 3.14.0 in the production-dependencies group ([#361](https://github.com/chrischall/zillow-mcp/issues/361)) ([1b261d3](https://github.com/chrischall/zillow-mcp/commit/1b261d3b44e559357fa8aef80715eb7b394de0e6))
+* **deps:** Bump @chrischall/mcp-utils from 3.7.2 to 3.9.0 in the production-dependencies group ([#346](https://github.com/chrischall/zillow-mcp/issues/346)) ([3cf5adc](https://github.com/chrischall/zillow-mcp/commit/3cf5adc57eeeee8a05233d25406422f3186cef03))
+* **deps:** Bump @fetchproxy/server from 3.6.3 to 3.8.0 in the production-dependencies group ([#343](https://github.com/chrischall/zillow-mcp/issues/343)) ([6936c02](https://github.com/chrischall/zillow-mcp/commit/6936c021bf277bb97da0f76087a783dfc0da0422))
+* **deps:** bump mcp-utils to 3.13.1 and address 3.13 kit review follow-ups ([#355](https://github.com/chrischall/zillow-mcp/issues/355)) ([19c6b42](https://github.com/chrischall/zillow-mcp/commit/19c6b4293596624591cefe809d68f690806f663f))
+* **deps:** Bump the production-dependencies group across 1 directory with 2 updates ([#359](https://github.com/chrischall/zillow-mcp/issues/359)) ([a0dcdef](https://github.com/chrischall/zillow-mcp/commit/a0dcdef469397e6f69279d3bab72b70f57a39ed4))
+* **deps:** Bump the security group across 1 directory with 2 updates ([#351](https://github.com/chrischall/zillow-mcp/issues/351)) ([e05c0b1](https://github.com/chrischall/zillow-mcp/commit/e05c0b1ec470e4206713e7b68d7f124ae2d5b45a))
+
+
+### Documentation
+
+* **saved:** describe the brief-line date as YYYY-MM-DD in the user's time zone ([#357](https://github.com/chrischall/zillow-mcp/issues/357)) ([f127bc9](https://github.com/chrischall/zillow-mcp/commit/f127bc9ebe34d98452585e7610813b02da4475fe))
+
 ## [1.3.2](https://github.com/chrischall/zillow-mcp/compare/v1.3.1...v1.3.2) (2026-11-07)
 
 
