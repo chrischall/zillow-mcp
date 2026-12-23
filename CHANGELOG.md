@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.3.4](https://github.com/chrischall/zillow-mcp/compare/v1.3.3...v1.3.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#368](https://github.com/chrischall/zillow-mcp/issues/368)) ([bc4ee16](https://github.com/chrischall/zillow-mcp/commit/bc4ee16a311f41cc125ef2ee4b2b636e36db24fd))
+* **deps:** bump the MCP SDK to 2.6.0 ([#369](https://github.com/chrischall/zillow-mcp/issues/369)) ([6dc7b29](https://github.com/chrischall/zillow-mcp/commit/6dc7b2979ee5b68e99418dbaeb010dcad42f677f))
+
+
+### Documentation
+
+* **readme:** say the ContextMint Bridge store listings aren't public yet ([#367](https://github.com/chrischall/zillow-mcp/issues/367)) ([4194b03](https://github.com/chrischall/zillow-mcp/commit/4194b03b5468b1745525f65ed3eeefd2d046d36a))
+* **skills:** regenerate the setup section(s) of SKILL.md ([#364](https://github.com/chrischall/zillow-mcp/issues/364)) ([ac74b93](https://github.com/chrischall/zillow-mcp/commit/ac74b93f9afea122b440544a9d8924cc8bee516e))
+
 ## [1.3.3](https://github.com/chrischall/zillow-mcp/compare/v1.3.2...v1.3.3) (2026-12-19)
 
 
