@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.5](https://github.com/chrischall/zillow-mcp/compare/v1.3.4...v1.3.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** Bump @chrischall/realty-core from 0.6.4 to 0.6.5 in the production-dependencies group ([#371](https://github.com/chrischall/zillow-mcp/issues/371)) ([90c2018](https://github.com/chrischall/zillow-mcp/commit/90c2018908dcd11f5e38268e42fb0152635bb9f4))
+
 ## [1.3.4](https://github.com/chrischall/zillow-mcp/compare/v1.3.3...v1.3.4) (2026-12-23)
 
 
