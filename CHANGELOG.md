@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.5](https://github.com/chrischall/zillow-mcp/compare/v1.3.4...v1.3.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.2 and fetchproxy to 3.10.1 ([#373](https://github.com/chrischall/zillow-mcp/issues/373)) ([2eab040](https://github.com/chrischall/zillow-mcp/commit/2eab0404b81755e59ce0ac989ad5d0a33be48d2e))
+* **deps:** Bump @chrischall/realty-core from 0.6.4 to 0.6.5 in the production-dependencies group ([#371](https://github.com/chrischall/zillow-mcp/issues/371)) ([90c2018](https://github.com/chrischall/zillow-mcp/commit/90c2018908dcd11f5e38268e42fb0152635bb9f4))
+
 ## [1.3.4](https://github.com/chrischall/zillow-mcp/compare/v1.3.3...v1.3.4) (2026-12-23)
 
 
